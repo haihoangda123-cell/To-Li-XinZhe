@@ -235,6 +235,7 @@
     buildAmbientNightDust(scene);
     const bgStars = { update() {} };
     const floorGlow = buildFloorGlow(scene, softHaloTex);
+    const asciiFlowers = buildAsciiGroundFlowers(scene);
     const baseGiftBoxes = buildBaseGiftBoxes(scene);
     const stardustTree = buildStardustTree(scene, glowTex);
     const spiralSystem = buildSpiralAndBulbs(scene, glowTex);
@@ -383,6 +384,7 @@
 
       bgStars.update(elapsed, postRevealFactor);
       floorGlow.update(postRevealFactor, elapsed);
+      asciiFlowers.update(revealY, postRevealFactor, elapsed);
       baseGiftBoxes.update(postRevealFactor);
       stardustTree.update(revealY, elapsed);
       spiralSystem.update(revealY, elapsed);
@@ -1385,7 +1387,203 @@
       }
     };
   }
+// =========================================================================
+  // 8b. Glowing ASCII Lisianthus (Hoa Cát Tường) Around Base & Surroundings
+  // =========================================================================
+  function buildAsciiGroundFlowers(scene) {
+    // Đặc trưng hoa cát tường: cánh mỏng xếp lớp, màu phấn/pastel dịu sáng
+    const palettes = [
+      { core: "#fff7e6", petal: "#ffb3c6", glow: "rgba(255, 179, 198, 0.42)", stem: "#6fd39c" },
+      { core: "#fffdf5", petal: "#e0bbff", glow: "rgba(224, 187, 255, 0.42)", stem: "#74c69d" },
+      { core: "#fff9eb", petal: "#ffd6e0", glow: "rgba(255, 214, 224, 0.40)", stem: "#68d89b" },
+      { core: "#f4f1ff", petal: "#c8b6ff", glow: "rgba(200, 182, 255, 0.40)", stem: "#52b788" },
+      { core: "#fffaf0", petal: "#ff9ebb", glow: "rgba(255, 158, 187, 0.42)", stem: "#7bd389" },
+      { core: "#f0fffd", petal: "#bde0fe", glow: "rgba(189, 224, 254, 0.38)", stem: "#64dfdf" }
+    ];
 
+    // Dáng bông cát tường nhiều lớp cánh mềm mại + lá thon
+    const lisianthusPatterns = [
+      [
+        "   .~. .~.   ",
+        " .(~o~~~o~). ",
+        "(~o*#####*o~)",
+        " (~*#####*~) ",
+        "  `(.o.o.)`  ",
+        "     | |     ",
+        "   _/   \\_   "
+      ],
+      [
+        "    .~~~.    ",
+        " .(~.o#o.~). ",
+        "(~*o#####o*~)",
+        " (~#######~) ",
+        "  `~(.o.)~`  ",
+        "      |      ",
+        "    _/ \\_    "
+      ],
+      [
+        "  .~.   .~.  ",
+        " (~o*~~~*o~) ",
+        "(~*o#####o*~)",
+        " (~~#####~~) ",
+        "  `~(.o.)~`  ",
+        "     | |     ",
+        "    /   \\    "
+      ]
+    ];
+
+    function makeLisianthusTexture(pattern, pal, openRatio) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2 + 8;
+
+      const radGrad = ctx.createRadialGradient(cx, cy - 10, 4, cx, cy - 10, 98);
+      radGrad.addColorStop(0, pal.glow);
+      radGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = radGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.font = "bold 19px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowBlur = 12;
+
+      const rows = pattern.length;
+      const lineH = 21.5;
+      const charW = 13.5;
+      const spreadX = 0.74 + openRatio * 0.32;
+      const spreadY = 0.78 + openRatio * 0.26;
+
+      for (let r = 0; r < rows; r++) {
+        const line = pattern[r];
+        const yOffset = (r - (rows - 1) / 2) * lineH * spreadY;
+
+        for (let c = 0; c < line.length; c++) {
+          const ch = line[c];
+          if (ch === " ") continue;
+
+          const xOffset = (c - (line.length - 1) / 2) * charW * spreadX;
+          let color = pal.petal;
+          if (ch === "#" || ch === "o") {
+            color = pal.core;
+          } else if (ch === "|" || ch === "/" || ch === "\\" || ch === "_") {
+            color = pal.stem;
+          }
+
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.fillText(ch, cx + xOffset, cy + yOffset);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const group = new THREE.Group();
+    scene.add(group);
+
+// Nhiều hoa hơn, kích thước lớn hơn và vùng nở rộng lớn (~28)
+    const flowerCount = 240;
+    const minRadius = 1.45;
+    const maxSpreadRadius = 26.5; // bán kính tới ~28
+    const items = [];
+
+    for (let i = 0; i < flowerCount; i++) {
+      const pal = palettes[i % palettes.length];
+      const pat = lisianthusPatterns[i % lisianthusPatterns.length];
+      const texClosed = makeLisianthusTexture(pat, pal, 0.16);
+      const texOpen = makeLisianthusTexture(pat, pal, 1.0);
+
+      const mat = new THREE.SpriteMaterial({
+        map: texOpen,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      const sprite = new THREE.Sprite(mat);
+
+      // Dùng căn bậc 2 (0.55) để phân bố đều diện tích hơn, tránh vùng ngoài quá thưa
+      const ringT = i / (flowerCount - 1);
+      const jitterR = (((i * 13) % 9) - 4) * 0.22;
+      const radius = minRadius + Math.pow(ringT, 0.56) * maxSpreadRadius + jitterR;
+      const angle = i * 2.3999632 + Math.sin(i * 1.9) * 0.28;
+
+      // Tăng kích thước tổng thể để bông hoa rõ dáng cánh cát tường hơn
+      const scale =
+        radius < 5.0
+          ? 1.45 + (i % 4) * 0.22
+          : radius < 14.0
+          ? 1.25 + (i % 4) * 0.2
+          : 1.08 + (i % 3) * 0.18;
+
+      const groundLift = (i % 6) * 0.05;
+      sprite.position.set(
+        Math.cos(angle) * radius,
+        0.45 * scale + groundLift,
+        Math.sin(angle) * radius
+      );
+      sprite.scale.set(scale, scale, 1);
+      group.add(sprite);
+
+      items.push({
+        sprite,
+        mat,
+        texClosed,
+        texOpen,
+        radius,
+        baseY: sprite.position.y,
+        scale,
+        phase: i * 0.67,
+        speed: 1.3 + (i % 6) * 0.22
+      });
+    }
+
+    return {
+      update(revealY, postRevealFactor, elapsed) {
+        const baseVis = THREE.MathUtils.clamp(
+          THREE.MathUtils.smoothstep(revealY, 0.2, 4.5) * (0.45 + 0.55 * postRevealFactor),
+          0,
+          1
+        );
+
+        if (baseVis <= 0.01) {
+          group.visible = false;
+          return;
+        }
+        group.visible = true;
+
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          const ringDelay = THREE.MathUtils.clamp(
+            (item.radius - minRadius) / maxSpreadRadius,
+            0,
+            1
+          );
+          const itemVis = THREE.MathUtils.clamp(
+            baseVis * (1.15 - ringDelay * 0.32 + postRevealFactor * 0.25),
+            0,
+            1
+          );
+
+          const wave = 0.5 + 0.5 * Math.sin(elapsed * item.speed + item.phase);
+          item.mat.map = wave > 0.45 ? item.texOpen : item.texClosed;
+          item.mat.opacity = itemVis * (0.74 + 0.26 * wave);
+          item.sprite.position.y = item.baseY + Math.sin(elapsed * 1.35 + item.phase) * 0.045;
+          const s = item.scale * (0.95 + 0.08 * wave);
+          item.sprite.scale.set(s, s, 1);
+        }
+      }
+    };
+  }
   // =========================================================================
   // 9. Interactive Sparkle Burst Pool
   // =========================================================================
