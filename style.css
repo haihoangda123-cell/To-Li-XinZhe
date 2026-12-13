@@ -1,0 +1,459 @@
+:root {
+  --bg-dark: #030201;
+  --glass-bg: rgba(18, 11, 5, 0.62);
+  --glass-border: rgba(255, 210, 125, 0.22);
+  --glass-border-hover: rgba(255, 215, 130, 0.55);
+  --text-main: #fbf5e9;
+  --text-muted: rgba(242, 226, 198, 0.72);
+  --gold: #f5d284;
+  --gold-strong: #ffbe55;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #000000;
+  color: var(--text-main);
+  font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+#christmas-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+#christmas-canvas:active {
+  cursor: grabbing;
+}
+
+/* Centered Hero Title */
+.hero-header {
+  position: fixed;
+  top: clamp(18px, 4.2vh, 42px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  text-align: center;
+  pointer-events: none;
+  width: min(92vw, 760px);
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+
+.hero-header.visible {
+  opacity: 1;
+}
+
+.merry-title {
+  font-family: "Cinzel", "Playfair Display", Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(1.55rem, 3.6vw, 2.9rem);
+  letter-spacing: 0.26em;
+  text-indent: 0.26em;
+  background: linear-gradient(180deg, #fff5d6 0%, #e7be6e 58%, #b98332 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(255, 200, 95, 0.32));
+}
+
+.dedication-sub {
+  margin-top: 6px;
+  font-size: 0.84rem;
+  font-weight: 300;
+  letter-spacing: 0.12em;
+  color: rgba(255, 228, 175, 0.72);
+  min-height: 1.1em;
+}
+
+/* Personalized Greeting Card (appears above bottom bar when gift box is opened) */
+.greeting-card {
+  position: fixed;
+  left: 50%;
+  bottom: 106px;
+  transform: translateX(-50%) translateY(0) scale(1);
+  z-index: 18;
+  width: min(410px, calc(100vw - 28px));
+  padding: 22px 24px 20px;
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(28, 14, 7, 0.88) 0%, rgba(12, 6, 3, 0.93) 100%);
+  border: 1px solid rgba(255, 210, 125, 0.34);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    0 24px 65px rgba(0, 0, 0, 0.78),
+    0 0 36px rgba(255, 190, 80, 0.14),
+    inset 0 1px 0 rgba(255, 232, 180, 0.16);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: bottom center;
+}
+
+.greeting-card.hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(24px) scale(0.9);
+  pointer-events: none;
+}
+
+.card-actions-top {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 6px;
+}
+
+.card-icon-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(255, 215, 140, 0.2);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: all 0.2s ease;
+}
+
+.card-icon-btn:hover {
+  background: rgba(255, 210, 125, 0.2);
+  color: var(--gold);
+  border-color: var(--glass-border-hover);
+}
+
+.card-kicker {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+
+.card-title {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.44rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #fffaf0;
+  margin-bottom: 9px;
+}
+
+.card-message {
+  font-size: 0.9rem;
+  line-height: 1.66;
+  color: rgba(252, 244, 228, 0.9);
+  font-weight: 300;
+  margin-bottom: 14px;
+  user-select: text;
+}
+
+.card-footer {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid rgba(255, 215, 140, 0.14);
+  padding-top: 9px;
+}
+
+.card-signature {
+  font-size: 0.84rem;
+  font-style: italic;
+  color: var(--gold);
+}
+
+/* Bottom Controls: ONLY Replay button & Red Gift Box */
+.control-dock {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 12px;
+}
+
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 210, 125, 0.36);
+  background: rgba(20, 12, 5, 0.68);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #ffebc2;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  transition: all 0.24s ease;
+}
+
+.dock-btn:hover {
+  background: rgba(45, 26, 9, 0.82);
+  border-color: rgba(255, 218, 138, 0.65);
+  box-shadow: 0 0 20px rgba(255, 190, 80, 0.25);
+  transform: translateY(-2px);
+}
+
+/* Red Gift Box with Gold Ribbon Icon Button */
+.gift-box-btn {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  padding: 4px;
+  border: 1px solid rgba(255, 210, 125, 0.26);
+  border-radius: 16px;
+  background: rgba(22, 10, 6, 0.64);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), 0 0 18px rgba(220, 40, 60, 0.2);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+  animation: giftIdleBob 3.2s ease-in-out infinite;
+}
+
+.gift-box-btn:hover {
+  transform: translateY(-3px) scale(1.06);
+  border-color: rgba(255, 216, 130, 0.68);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.72), 0 0 24px rgba(255, 198, 92, 0.35);
+}
+
+.gift-box-btn.is-open {
+  animation: none;
+  border-color: rgba(255, 216, 130, 0.65);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7), 0 0 26px rgba(255, 200, 95, 0.38);
+}
+
+@keyframes giftIdleBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+.gift-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.gift-lid {
+  transform-box: fill-box;
+  transform-origin: 12% 90%;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gift-inner-glow {
+  transition: opacity 0.45s ease;
+}
+
+.gift-box-btn.is-open .gift-lid {
+  transform: translateY(-10px) translateX(-3px) rotate(-26deg);
+}
+
+.gift-box-btn.is-open .gift-inner-glow {
+  opacity: 0.75;
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(4, 2, 1, 0.76);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  transition: opacity 0.25s ease;
+}
+
+.modal-backdrop.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.modal-panel {
+  width: min(460px, 100%);
+  padding: 24px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(24, 15, 6, 0.96), rgba(10, 6, 2, 0.98));
+  border: 1px solid rgba(255, 210, 125, 0.3);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.modal-header h2 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.28rem;
+  color: var(--gold);
+}
+
+.modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 220, 160, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.modal-close:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field span {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 220, 160, 0.18);
+  background: rgba(12, 7, 3, 0.8);
+  color: #fffaf0;
+  font-family: inherit;
+  font-size: 0.9rem;
+  outline: none;
+  resize: vertical;
+  transition: border-color 0.2s ease;
+}
+
+.field input:focus,
+.field textarea:focus {
+  border-color: var(--gold);
+}
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.action-btn {
+  flex: 1;
+  min-width: 150px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.action-btn.primary {
+  background: linear-gradient(135deg, #ffd57a, #e49c32);
+  color: #1a1004;
+}
+
+.action-btn.primary:hover {
+  filter: brightness(1.06);
+}
+
+.action-btn.secondary {
+  background: rgba(255, 220, 160, 0.08);
+  border-color: rgba(255, 220, 160, 0.2);
+  color: var(--text-main);
+}
+
+.action-btn.secondary:hover {
+  background: rgba(255, 220, 160, 0.16);
+}
+
+.copy-feedback {
+  min-height: 18px;
+  font-size: 0.8rem;
+  color: #ffd98a;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .merry-title {
+    font-size: 1.4rem;
+    letter-spacing: 0.18em;
+    text-indent: 0.18em;
+  }
+
+  .greeting-card {
+    bottom: 94px;
+    padding: 18px 18px 16px;
+  }
+
+  .card-title {
+    font-size: 1.24rem;
+  }
+
+  .card-message {
+    font-size: 0.84rem;
+  }
+
+  .gift-box-btn {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+.card-volume {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.card-volume input[type="range"] {
+  flex: 1;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
