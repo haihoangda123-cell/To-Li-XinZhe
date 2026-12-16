@@ -626,3 +626,52 @@ body {
 #cat-canvas.show {
   opacity: 1;
 }
+
+/* Speech bubble floating above the small snowman */
+.snowman-speech {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 15;
+  max-width: min(260px, calc(100vw - 32px));
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(28, 16, 8, 0.9) 0%, rgba(12, 7, 3, 0.94) 100%);
+  border: 1px solid rgba(255, 215, 135, 0.42);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #fff6e0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-align: center;
+  pointer-events: none;
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.65),
+    0 0 18px rgba(255, 196, 92, 0.18);
+  opacity: 0;
+  transform: translate(-50%, calc(-100% - 12px)) scale(0.94);
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.snowman-speech.visible {
+  opacity: 1;
+  transform: translate(-50%, calc(-100% - 12px)) scale(1);
+}
+
+.snowman-speech.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.snowman-speech::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%) rotate(45deg);
+  width: 11px;
+  height: 11px;
+  background: rgba(16, 9, 4, 0.92);
+  border-right: 1px solid rgba(255, 215, 135, 0.42);
+  border-bottom: 1px solid rgba(255, 215, 135, 0.42);
+}

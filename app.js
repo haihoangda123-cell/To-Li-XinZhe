@@ -9,6 +9,10 @@
   const TREE_BASE_RADIUS = 5.4;
   const REVEAL_DURATION = 11.5; // seconds for serene bottom-to-top lighting sweep
 
+  const SNOWMAN_PROMPT_INITIAL = "nhấn vào mình đi";
+  const SNOWMAN_PROMPT_AFTER_CLICK =
+    "nếu ngôi sao kia tỏa sáng đủ 8 lần thì chắc là có bất ngờ đó";
+
   const THEMES = [
     {
       name: "Ánh sáng: Vàng Ấm & Xanh Ngọc",
@@ -242,6 +246,7 @@
     const floorGlow = buildFloorGlow(scene, softHaloTex);
     const lisianthusFlowers = build3DLisianthusFlowers(scene);
     const baseGiftBoxes = buildBaseGiftBoxes(scene);
+    const smallSnowman = buildSmallSnowman(scene, envMap);
     const stardustTree = buildStardustTree(scene, glowTex);
     const spiralSystem = buildSpiralAndBulbs(scene, glowTex);
     const descendingRibbons = buildDescendingRibbons(scene, glowTex);
@@ -250,6 +255,23 @@
     const revealWave = buildRevealWave(scene, glowTex);
     const snowSystem = buildFallingSnow(scene, snowTex);
     const burstSystem = buildSparkleBurstSystem(scene, glowTex);
+
+    const speechEl = document.getElementById("snowman-speech");
+    let snowmanClicked = false;
+
+    function syncSnowmanSpeech() {
+      if (!speechEl) return;
+      speechEl.textContent = snowmanClicked
+        ? SNOWMAN_PROMPT_AFTER_CLICK
+        : SNOWMAN_PROMPT_INITIAL;
+    }
+
+    function resetSnowmanSpeech() {
+      snowmanClicked = false;
+      syncSnowmanSpeech();
+    }
+
+    syncSnowmanSpeech();
 
     let currentThemeIdx = 0;
     let revealTime = 0;
@@ -272,6 +294,7 @@
       heroHeader.classList.remove("visible");
       topStar.resetBurst();
       lisianthusFlowers.reset();
+      resetSnowmanSpeech();
     }
 
     function applyTheme(idx) {
@@ -315,7 +338,9 @@
 
       const starHits = raycaster.intersectObjects(topStar.hitTargets, false);
       if (starHits.length > 0) {
-        window.ChristmasAudio.playStarBurstChime();
+        if (window.ChristmasAudio && typeof window.ChristmasAudio.playStarBurstChime === "function") {
+          window.ChristmasAudio.playStarBurstChime();
+        }
         topStar.triggerBurst();
         burstSystem.emit(topStar.group.position, THEMES[currentThemeIdx].starHalo, 44);
 
@@ -323,10 +348,28 @@
         if (starClickCount >= STAR_CLICKS_REQUIRED) {
           starClickCount = 0;
           burstSystem.emit(topStar.group.position, 0xff8fb8, 60);
-          window.ChristmasAudio.playCrystalChime();
+          if (window.ChristmasAudio && typeof window.ChristmasAudio.playCrystalChime === "function") {
+            window.ChristmasAudio.playCrystalChime();
+          }
           catEgg.show();
         }
         return;
+      }
+
+      if (hasStartedReveal) {
+        const snowmanHits = raycaster.intersectObjects(smallSnowman.hitTargets, false);
+        if (snowmanHits.length > 0) {
+          snowmanClicked = true;
+          syncSnowmanSpeech();
+          smallSnowman.triggerHop();
+          if (window.ChristmasAudio && typeof window.ChristmasAudio.playCrystalChime === "function") {
+            window.ChristmasAudio.playCrystalChime();
+          }
+          const topPos = new THREE.Vector3();
+          smallSnowman.headAnchor.getWorldPosition(topPos);
+          burstSystem.emit(topPos, 0xfff0b8, 22);
+          return;
+        }
       }
 
       const ballHits = raycaster.intersectObjects(crystalBalls.hitTargets, false);
@@ -334,7 +377,9 @@
         const ball = ballHits[0].object.userData.ballRef;
         if (ball) {
           ball.pulse = 1.0;
-          window.ChristmasAudio.playCrystalChime();
+          if (window.ChristmasAudio && typeof window.ChristmasAudio.playCrystalChime === "function") {
+            window.ChristmasAudio.playCrystalChime();
+          }
           const worldPos = new THREE.Vector3();
           ball.group.getWorldPosition(worldPos);
           burstSystem.emit(worldPos, ball.burstColorHex, 24);
@@ -346,10 +391,10 @@
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(
-        topStar.hitTargets.concat(crystalBalls.hitTargets),
-        false
-      );
+      const interactiveTargets = topStar.hitTargets
+        .concat(crystalBalls.hitTargets)
+        .concat(hasStartedReveal ? smallSnowman.hitTargets : []);
+      const hits = raycaster.intersectObjects(interactiveTargets, false);
       renderer.domElement.style.cursor =
         hits.length > 0 ? "pointer" : userDragging ? "grabbing" : "grab";
     });
@@ -369,6 +414,34 @@
     });
 
     const clock = new THREE.Clock();
+    const speechWorldPos = new THREE.Vector3();
+
+    function updateSpeechPosition() {
+      if (!speechEl) return;
+      const showBubble = hasStartedReveal && !catEgg.isOpen();
+      if (!showBubble) {
+        speechEl.classList.remove("visible");
+        speechEl.classList.add("hidden");
+        return;
+      }
+
+      smallSnowman.headAnchor.getWorldPosition(speechWorldPos);
+      speechWorldPos.project(camera);
+
+      const isInFront = speechWorldPos.z < 1;
+      const sx = (speechWorldPos.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-speechWorldPos.y * 0.5 + 0.5) * window.innerHeight;
+
+      if (!isInFront || sx < -120 || sx > window.innerWidth + 120 || sy < -80 || sy > window.innerHeight + 80) {
+        speechEl.classList.remove("visible");
+        return;
+      }
+
+      speechEl.classList.remove("hidden");
+      speechEl.classList.add("visible");
+      speechEl.style.left = `${sx.toFixed(1)}px`;
+      speechEl.style.top = `${sy.toFixed(1)}px`;
+    }
 
     function animate() {
       requestAnimationFrame(animate);
@@ -405,6 +478,7 @@
       floorGlow.update(postRevealFactor, elapsed);
       lisianthusFlowers.update(dt, elapsed, hasStartedReveal, revealProgress, starIgnited);
       baseGiftBoxes.update(postRevealFactor);
+      smallSnowman.update(dt, elapsed, hasStartedReveal, lightFactor, postRevealFactor);
       stardustTree.update(revealY, elapsed);
       spiralSystem.update(revealY, elapsed);
       descendingRibbons.update(revealY, postRevealFactor, elapsed, dt);
@@ -421,12 +495,207 @@
       revealWave.update(revealY, isRevealing, elapsed);
       snowSystem.update(elapsed, dt, postRevealFactor);
       burstSystem.update(dt);
+      updateSpeechPosition();
 
       controls.update();
       composer.render();
     }
 
     animate();
+  }
+
+  // =========================================================================
+  // 2c. Small 3D Snowman Appearing Alongside the Tree
+  // =========================================================================
+  function buildSmallSnowman(scene, envMap) {
+    const rootGroup = new THREE.Group();
+    const angle = 0.52;
+    const dist = 6.35;
+    rootGroup.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist);
+    rootGroup.rotation.y = Math.atan2(-rootGroup.position.x, -rootGroup.position.z) + Math.PI;
+    rootGroup.visible = false;
+    scene.add(rootGroup);
+
+    const snowMat = new THREE.MeshStandardMaterial({
+      color: 0xf7fbff,
+      emissive: 0x2a241b,
+      emissiveIntensity: 0.12,
+      roughness: 0.45,
+      metalness: 0.04,
+      envMap,
+      envMapIntensity: 0.4
+    });
+
+    const darkMat = new THREE.MeshStandardMaterial({
+      color: 0x1d1b1e,
+      roughness: 0.5,
+      metalness: 0.1
+    });
+
+    const carrotMat = new THREE.MeshStandardMaterial({
+      color: 0xff7a29,
+      emissive: 0x662200,
+      emissiveIntensity: 0.18,
+      roughness: 0.48
+    });
+
+    const scarfMat = new THREE.MeshStandardMaterial({
+      color: 0xd92638,
+      emissive: 0x5c0912,
+      emissiveIntensity: 0.2,
+      roughness: 0.72
+    });
+
+    const hatMat = new THREE.MeshStandardMaterial({
+      color: 0xc92238,
+      emissive: 0x520810,
+      emissiveIntensity: 0.2,
+      roughness: 0.76
+    });
+
+    const pomMat = new THREE.MeshStandardMaterial({
+      color: 0xffe699,
+      emissive: 0x705314,
+      emissiveIntensity: 0.24,
+      roughness: 0.65
+    });
+
+    const twigMat = new THREE.MeshStandardMaterial({
+      color: 0x6e4726,
+      roughness: 0.85
+    });
+
+    const bodyGroup = new THREE.Group();
+    rootGroup.add(bodyGroup);
+
+    const lowerBall = new THREE.Mesh(new THREE.SphereGeometry(0.66, 22, 22), snowMat);
+    lowerBall.position.y = 0.62;
+    lowerBall.scale.set(1.04, 0.94, 1.04);
+    bodyGroup.add(lowerBall);
+
+    const upperBall = new THREE.Mesh(new THREE.SphereGeometry(0.46, 22, 22), snowMat);
+    upperBall.position.y = 1.42;
+    upperBall.scale.set(1.0, 0.95, 1.0);
+    bodyGroup.add(upperBall);
+
+    const scarfRing = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.085, 10, 22), scarfMat);
+    scarfRing.rotation.x = Math.PI / 2 + 0.08;
+    scarfRing.position.y = 1.76;
+    bodyGroup.add(scarfRing);
+
+    const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.44, 0.06), scarfMat);
+    scarfTail.position.set(0.24, 1.54, 0.32);
+    scarfTail.rotation.set(0.18, 0.4, -0.22);
+    bodyGroup.add(scarfTail);
+
+    const btnGeo = new THREE.SphereGeometry(0.055, 10, 10);
+    [1.48, 1.24, 0.98].forEach((by, idx) => {
+      const btn = new THREE.Mesh(btnGeo, idx === 1 ? pomMat : darkMat);
+      btn.position.set(0, by, idx === 0 ? 0.44 : idx === 1 ? 0.55 : 0.62);
+      bodyGroup.add(btn);
+    });
+
+    const armGeo = new THREE.CylinderGeometry(0.032, 0.048, 0.56, 8);
+    const leftArm = new THREE.Mesh(armGeo, twigMat);
+    leftArm.position.set(-0.62, 1.44, 0.04);
+    leftArm.rotation.z = 0.72;
+    bodyGroup.add(leftArm);
+
+    const rightArm = new THREE.Mesh(armGeo, twigMat);
+    rightArm.position.set(0.62, 1.44, 0.04);
+    rightArm.rotation.z = -0.72;
+    bodyGroup.add(rightArm);
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 2.15, 0);
+    bodyGroup.add(headGroup);
+
+    const headBall = new THREE.Mesh(new THREE.SphereGeometry(0.37, 22, 22), snowMat);
+    headGroup.add(headBall);
+
+    const eyeGeo = new THREE.SphereGeometry(0.045, 10, 10);
+    const leftEye = new THREE.Mesh(eyeGeo, darkMat);
+    leftEye.position.set(-0.13, 0.07, 0.33);
+    headGroup.add(leftEye);
+
+    const rightEye = new THREE.Mesh(eyeGeo, darkMat);
+    rightEye.position.set(0.13, 0.07, 0.33);
+    headGroup.add(rightEye);
+
+    const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.28, 12), carrotMat);
+    noseCone.rotation.x = Math.PI / 2;
+    noseCone.position.set(0, -0.01, 0.44);
+    headGroup.add(noseCone);
+
+    const hatDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      hatMat
+    );
+    hatDome.position.y = 0.14;
+    headGroup.add(hatDome);
+
+    const hatBrim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 10, 20), pomMat);
+    hatBrim.rotation.x = Math.PI / 2;
+    hatBrim.position.y = 0.2;
+    headGroup.add(hatBrim);
+
+    const hatPom = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 12), pomMat);
+    hatPom.position.y = 0.52;
+    headGroup.add(hatPom);
+
+    const headAnchor = new THREE.Object3D();
+    headAnchor.position.set(0, 2.75, 0);
+    bodyGroup.add(headAnchor);
+
+    const hitMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.75, 0.85, 2.85, 12),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitMesh.position.y = 1.42;
+    rootGroup.add(hitMesh);
+
+    let appearProgress = 0;
+    let hopAnim = 0;
+
+    return {
+      group: rootGroup,
+      headAnchor,
+      hitTargets: [hitMesh],
+      triggerHop() {
+        hopAnim = 0.001;
+      },
+      update(dt, elapsed, hasStartedReveal, lightFactor, postRevealFactor) {
+        if (!hasStartedReveal) {
+          appearProgress = 0;
+          hopAnim = 0;
+          rootGroup.visible = false;
+          return;
+        }
+
+        appearProgress = Math.min(1, appearProgress + dt * 0.25);
+        const eased = easeInOutCubic(appearProgress);
+        rootGroup.visible = true;
+
+        if (hopAnim > 0) {
+          hopAnim += dt * 3.1;
+          if (hopAnim >= 1) hopAnim = 0;
+        }
+
+        const hopLift = hopAnim > 0 ? Math.sin(hopAnim * Math.PI) * 0.28 : 0;
+        const breathe = Math.sin(elapsed * 2.1) * 0.025;
+
+        rootGroup.scale.setScalar(Math.max(0.001, eased));
+        bodyGroup.position.y = hopLift + breathe;
+        headGroup.rotation.z = Math.sin(elapsed * 1.4) * 0.06;
+        headGroup.rotation.y = Math.sin(elapsed * 0.9) * 0.14;
+
+        const glow = 0.1 + 0.16 * lightFactor + 0.14 * postRevealFactor;
+        snowMat.emissiveIntensity = glow;
+        scarfMat.emissiveIntensity = 0.16 + glow * 0.6;
+        hatMat.emissiveIntensity = 0.16 + glow * 0.6;
+        pomMat.emissiveIntensity = 0.2 + glow * 0.8;
+      }
+    };
   }
 
   // =========================================================================
@@ -1551,7 +1820,6 @@
 
   function build3DLisianthusFlowers(scene) {
     const palettes = [
-      // Nhóm 1: Hồng rõ sắc (từ hồng đậm ở tâm ra hồng cánh sen & hồng phấn)
       {
         center: 0xc92a65,
         inner: 0xe64980,
@@ -1560,7 +1828,6 @@
         core: 0xffd43b,
         leaf: 0x2b8a3e
       },
-      // Nhóm 2: Xanh ngọc / xanh lam dịu rõ màu (dễ tách biệt với nền nâu vàng & lá xanh)
       {
         center: 0x0ca678,
         inner: 0x12b886,
@@ -1569,7 +1836,6 @@
         core: 0xffe066,
         leaf: 0x1e6f43
       },
-      // Nhóm 3: Trắng tinh khôi (viền trắng sáng, tâm hồng nhạt/vàng dịu để có chiều sâu)
       {
         center: 0xe8799f,
         inner: 0xf8b4cb,
@@ -1578,7 +1844,6 @@
         core: 0xffc078,
         leaf: 0x2f7d4a
       },
-      // Nhóm 4: Hồng tím pastel
       {
         center: 0x9c36b5,
         inner: 0xcc5de8,
@@ -1894,6 +2159,7 @@
       }
     };
   }
+
   // =========================================================================
   // 9. Interactive Sparkle Burst Pool
   // =========================================================================
@@ -2023,7 +2289,6 @@
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  // ---- Red gift box with a golden ribbon, drawn with ASCII characters ----
   function buildAsciiGiftLayers() {
     const COLS = 50;
     const ROWS = 35;
@@ -2116,7 +2381,6 @@
     paintLoop(lid, false);
     paintLoop(lid, true);
 
-    // Bow knot
     for (let r = 7; r <= 13; r++) {
       for (let c = 18; c <= 31; c++) {
         const d = Math.hypot(((c - cx) * CW) / 28, ((r - 10.2) * CH) / 30);
@@ -2129,7 +2393,6 @@
     return { body: body.c, lid: lid.c };
   }
 
-  // ---- Fireworks made of ASCII characters ----
   function createAsciiFireworks(canvas, getAvoidRect, onBurst) {
     const ctx = canvas.getContext("2d");
     const PALETTES = [
@@ -2357,7 +2620,6 @@
       return { show() {}, hide() {}, isOpen: () => false };
     }
 
-    // ---- Pre-render the ASCII cat once ----
     const CELL_W = 4;
     const CELL_H = 8;
     const FONT_PX = 7;
@@ -2397,7 +2659,6 @@
       catCanvas.style.height = natH * s + "px";
     }
 
-    // ---- Gift layers ----
     const giftLayers = buildAsciiGiftLayers();
     [
       [giftBodyCv, giftLayers.body],
@@ -2408,7 +2669,6 @@
       el.getContext("2d").drawImage(src, 0, 0);
     });
 
-    // ---- Fireworks ----
     let stage = "idle";
     let lastChime = 0;
     const fw = createAsciiFireworks(
@@ -2434,7 +2694,6 @@
       overlay.dataset.stage = s;
     }
 
-    // Top-to-bottom reveal of the cat, like the tree being lit.
     function playReveal() {
       cancelAnimationFrame(rafId);
       const duration = 2400;
@@ -2500,7 +2759,6 @@
       });
       if (!alive()) return;
 
-      // Open the gift
       setStage("opening");
       giftBtn.classList.add("opening");
       if (window.ChristmasAudio) window.ChristmasAudio.playStarBurstChime();
@@ -2518,7 +2776,6 @@
       await eggSleep(1000);
       if (!alive()) return;
 
-      // Cat + fireworks
       setStage("cat");
       fitCat();
       catCanvas.classList.add("show");
@@ -2582,7 +2839,7 @@
       to: params.get("to") || "",
       msg:
         params.get("msg") ||
-        "不好意思，我的中文还不太好。今年冬天真的很冷，但或许它也会成为对你来说最棒的一个冬天。我知道你这段时间不仅要忙着毕业，还要准备考研，一定经历了不少辛苦的日子；不过这一次也请相信我，你一定能跨过所有这些难关，迎来自己非凡努力换来的甜美果实。这个圣诞节，祝你在困难面前依然坚强、坚定信念，也愿未来的日子能对你温柔以待，让你在平凡的日常生活里找到属于自己的幸福。希望无论以后发生什么，我们依然是好朋友，加油哦，我的朋友！！！",
+        "不好意思，我的中文还不太好。今年冬天真的很冷，但或许它也会成为对你来说最棒的一个冬天。我知道你这段时间不仅要忙着毕业，还要准备考研，一定经历了不少辛苦的日子；不过这一次也请相信我，你一定能跨过所有这些难关，迎来自己非凡努力换来的甜美果实。这个圣诞节，祝你在困难面前依然坚强、坚定信念，也愿未来的日子能对你温柔以待，让你在平凡的日常生活里找到自己的幸福。希望无论以后发生什么，我们依然是好朋友，加油哦，我的朋友！！！",
       from: params.get("from") || "Applepiee"
     };
 
@@ -2626,8 +2883,12 @@
       isGiftOpen = true;
       giftBoxBtn.classList.add("is-open");
       giftBoxBtn.setAttribute("aria-expanded", "true");
-      window.ChristmasAudio.playCrystalChime();
-      window.ChristmasAudio.startMusic();
+      if (window.ChristmasAudio && typeof window.ChristmasAudio.playCrystalChime === "function") {
+        window.ChristmasAudio.playCrystalChime();
+      }
+      if (window.ChristmasAudio && typeof window.ChristmasAudio.startMusic === "function") {
+        window.ChristmasAudio.startMusic();
+      }
       clearTimeout(cardOpenTimer);
       cardOpenTimer = setTimeout(() => {
         if (isGiftOpen) cardEl.classList.remove("hidden");
