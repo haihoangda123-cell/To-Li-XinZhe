@@ -291,6 +291,11 @@
 
     applyTheme(0);
 
+    // Easter egg: click the top star 8 times to reveal the ASCII cat
+    const STAR_CLICKS_REQUIRED = 8;
+    let starClickCount = 0;
+    const catEgg = setupCatEasterEgg();
+
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerDownPos = { x: 0, y: 0 };
@@ -313,6 +318,14 @@
         window.ChristmasAudio.playStarBurstChime();
         topStar.triggerBurst();
         burstSystem.emit(topStar.group.position, THEMES[currentThemeIdx].starHalo, 44);
+
+        starClickCount++;
+        if (starClickCount >= STAR_CLICKS_REQUIRED) {
+          starClickCount = 0;
+          burstSystem.emit(topStar.group.position, 0xff8fb8, 60);
+          window.ChristmasAudio.playCrystalChime();
+          catEgg.show();
+        }
         return;
       }
 
@@ -1995,6 +2008,568 @@
         geo.attributes.aAlpha.needsUpdate = true;
       }
     };
+  }
+
+  // =========================================================================
+  // 9b. Hidden Easter Egg: dark scene -> messages -> ASCII gift -> ASCII cat + fireworks
+  // =========================================================================
+  const EGG_MESSAGES = [
+    { text: "你终于来到这里了，真好", hold: 2800 },
+    { text: "这是我专门为你一个人做的小礼物", hold: 3600 }
+  ];
+  const EGG_FADE_MS = 2600;
+
+  function eggSleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  // ---- Red gift box with a golden ribbon, drawn with ASCII characters ----
+  function buildAsciiGiftLayers() {
+    const COLS = 50;
+    const ROWS = 35;
+    const CW = 9;
+    const CH = 15;
+    const SCALE = 2;
+    const cx = (COLS - 1) / 2;
+
+    function makeLayer() {
+      const c = document.createElement("canvas");
+      c.width = COLS * CW * SCALE;
+      c.height = ROWS * CH * SCALE;
+      const x = c.getContext("2d");
+      x.scale(SCALE, SCALE);
+      x.font = 'bold 14px "Courier New", Menlo, Consolas, monospace';
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      return { c, x };
+    }
+
+    const body = makeLayer();
+    const lid = makeLayer();
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    const mix = (a, b, t) =>
+      `rgb(${Math.round(a[0] + (b[0] - a[0]) * t)},${Math.round(a[1] + (b[1] - a[1]) * t)},${Math.round(
+        a[2] + (b[2] - a[2]) * t
+      )})`;
+
+    const RED_D = [92, 8, 22];
+    const RED_L = [255, 72, 90];
+    const GOLD_D = [168, 106, 22];
+    const GOLD_L = [255, 234, 152];
+    const RED_RAMP = ".:+*#%@";
+    const GOLD_RAMP = "=+*##";
+    const RIBBON_HALF = 3.0;
+
+    function put(layer, col, row, ch, color) {
+      layer.x.fillStyle = color;
+      layer.x.fillText(ch, col * CW + CW / 2, row * CH + CH / 2);
+    }
+
+    function paintBox(layer, box, topShadow, bottomShadow) {
+      for (let r = box.top; r <= box.bot; r++) {
+        for (let c = box.x0; c <= box.x1; c++) {
+          const tx = (c - box.x0) / (box.x1 - box.x0);
+          const ty = (r - box.top) / (box.bot - box.top);
+          if (Math.abs(c - cx) <= RIBBON_HALF) {
+            const s = clamp01(1 - (Math.abs(c - cx) / RIBBON_HALF) * 0.55 - ty * 0.18);
+            const ch = GOLD_RAMP[Math.min(GOLD_RAMP.length - 1, Math.floor(s * GOLD_RAMP.length))];
+            put(layer, c, r, ch, mix(GOLD_D, GOLD_L, s));
+          } else {
+            let s = clamp01(1 - 0.62 * tx - 0.22 * ty);
+            if (r - box.top < topShadow) s *= 0.55;
+            if (box.bot - r < bottomShadow) s *= 0.68;
+            const idx = Math.min(RED_RAMP.length - 1, Math.floor(s * RED_RAMP.length));
+            put(layer, c, r, RED_RAMP[idx], mix(RED_D, RED_L, s));
+          }
+        }
+      }
+    }
+
+    function paintLoop(layer, mirror) {
+      const ccx = cx + (mirror ? 1 : -1) * 6.6;
+      const ccy = 7.4;
+      const phi = 0.42;
+      const a = 8.8 * CW;
+      const b = 4.4 * CH;
+      for (let r = 0; r <= 14; r++) {
+        for (let c = 0; c < COLS; c++) {
+          let dx = (c - ccx) * CW;
+          if (mirror) dx = -dx;
+          const dy = (r - ccy) * CH;
+          const u = dx * -Math.cos(phi) + dy * -Math.sin(phi);
+          const v = dx * Math.sin(phi) + dy * -Math.cos(phi);
+          const d = Math.hypot(u / a, v / b);
+          if (d > 1.0) continue;
+          if (d >= 0.6) {
+            const s = clamp01(1 - (Math.abs(d - 0.8) / 0.22) * 0.55 - (v / b) * 0.12);
+            const ch = s > 0.7 ? "#" : s > 0.45 ? "*" : "=";
+            put(layer, c, r, ch, mix(GOLD_D, GOLD_L, s));
+          } else {
+            put(layer, c, r, ".", "rgba(150,95,20,0.55)");
+          }
+        }
+      }
+    }
+
+    paintBox(body, { top: 17, bot: 34, x0: 6, x1: 43 }, 2, 1);
+    paintBox(lid, { top: 11, bot: 16, x0: 3, x1: 46 }, 0, 2);
+    paintLoop(lid, false);
+    paintLoop(lid, true);
+
+    // Bow knot
+    for (let r = 7; r <= 13; r++) {
+      for (let c = 18; c <= 31; c++) {
+        const d = Math.hypot(((c - cx) * CW) / 28, ((r - 10.2) * CH) / 30);
+        if (d > 1) continue;
+        const s = clamp01(1 - d * 0.5);
+        put(lid, c, r, d < 0.55 ? "@" : "#", mix(GOLD_D, GOLD_L, s));
+      }
+    }
+
+    return { body: body.c, lid: lid.c };
+  }
+
+  // ---- Fireworks made of ASCII characters ----
+  function createAsciiFireworks(canvas, getAvoidRect, onBurst) {
+    const ctx = canvas.getContext("2d");
+    const PALETTES = [
+      ["#ff6b8b", "#ffb3c4"],
+      ["#ffd36b", "#fff0b0"],
+      ["#7dffb2", "#c9ffe0"],
+      ["#6fd6ff", "#c2efff"],
+      ["#d28bff", "#ecd0ff"],
+      ["#ff9a5c", "#ffd0a8"]
+    ];
+    const rockets = [];
+    const sparks = [];
+    let w = 0;
+    let h = 0;
+    let dpr = 1;
+    let raf = 0;
+    let running = false;
+    let auto = false;
+    let last = 0;
+    let nextLaunch = 0;
+
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const inside = (x, y, r, pad) =>
+      !!r && x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function launch() {
+      const avoid = getAvoidRect();
+      for (let t = 0; t < 16; t++) {
+        const tx = rand(0.07, 0.93) * w;
+        const ty = rand(0.1, 0.58) * h;
+        if (inside(tx, ty, avoid, 34)) continue;
+        const dur = rand(0.85, 1.25);
+        const x0 = tx + rand(-50, 50);
+        rockets.push({
+          x: x0,
+          y: h + 8,
+          vx: (tx - x0) / dur,
+          vy: -(h + 8 - ty) / dur,
+          ty,
+          palette: PALETTES[(Math.random() * PALETTES.length) | 0],
+          trail: 0
+        });
+        return;
+      }
+    }
+
+    function burstAt(x, y, opts) {
+      const o = opts || {};
+      const palette = o.palette || PALETTES[(Math.random() * PALETTES.length) | 0];
+      const count = o.count || Math.round(rand(48, 72));
+      const type = o.type || ["sphere", "ring", "willow"][(Math.random() * 3) | 0];
+      const sc = clamp(Math.min(w, h) / 800, 0.55, 1.3);
+
+      for (let i = 0; i < count && sparks.length < 1000; i++) {
+        const ang = type === "ring" ? (i / count) * Math.PI * 2 : rand(0, Math.PI * 2);
+        let speed;
+        let max;
+        let grav;
+        let drag;
+        if (type === "ring") {
+          speed = 230 * sc * rand(0.97, 1.03);
+          max = rand(1.3, 1.6);
+          grav = 30 * sc;
+          drag = 1.4;
+        } else if (type === "willow") {
+          speed = rand(60, 170) * sc;
+          max = rand(1.9, 2.6);
+          grav = 120 * sc;
+          drag = 1.2;
+        } else {
+          speed = rand(40, 215) * sc;
+          max = rand(1.1, 1.6);
+          grav = 55 * sc;
+          drag = 1.3;
+        }
+        const roll = Math.random();
+        sparks.push({
+          x,
+          y,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed,
+          t: 0,
+          max,
+          grav,
+          drag,
+          base: roll < 0.15 ? "@" : roll < 0.4 ? "o" : "*",
+          color: Math.random() < 0.72 ? palette[0] : palette[1]
+        });
+      }
+      if (!o.silent && onBurst) onBurst();
+    }
+
+    function frame(now) {
+      if (!running) return;
+      raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      ctx.clearRect(0, 0, w, h);
+      const avoid = getAvoidRect();
+
+      if (auto) {
+        nextLaunch -= dt;
+        if (nextLaunch <= 0) {
+          launch();
+          if (Math.random() < 0.35) launch();
+          nextLaunch = rand(0.45, 1.1);
+        }
+      }
+
+      const fs = Math.round(clamp(Math.min(w, h) / 60, 11, 17));
+      ctx.font = `bold ${fs}px "Courier New", Menlo, Consolas, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.globalCompositeOperation = "lighter";
+
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.x += r.vx * dt;
+        r.y += r.vy * dt;
+        r.trail -= dt;
+        if (r.trail <= 0 && sparks.length < 1000) {
+          r.trail = 0.03;
+          sparks.push({
+            x: r.x,
+            y: r.y + 6,
+            vx: rand(-8, 8),
+            vy: rand(20, 50),
+            t: 0,
+            max: 0.5,
+            grav: 0,
+            drag: 1,
+            base: ".",
+            color: "#ffe9b0"
+          });
+        }
+        if (r.y <= r.ty) {
+          burstAt(r.x, r.y, { palette: r.palette });
+          rockets.splice(i, 1);
+          continue;
+        }
+        if (!inside(r.x, r.y, avoid, 0)) {
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = "#fff4cf";
+          ctx.fillText("|", r.x, r.y);
+        }
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.t += dt;
+        if (p.t >= p.max) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        const k = Math.exp(-p.drag * dt);
+        p.vx *= k;
+        p.vy = p.vy * k + p.grav * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        const life = p.t / p.max;
+        const alpha = Math.pow(1 - life, 0.9);
+        const ch = p.base === "." ? "." : life < 0.45 ? p.base : life < 0.75 ? "+" : ".";
+        ctx.fillStyle = p.color;
+        for (let g = 0; g < 3; g++) {
+          const px = p.x - p.vx * 0.022 * g;
+          const py = p.y - p.vy * 0.022 * g;
+          if (inside(px, py, avoid, 0)) continue;
+          ctx.globalAlpha = g === 0 ? alpha : alpha * (g === 1 ? 0.42 : 0.2);
+          ctx.fillText(g === 0 ? ch : ".", px, py);
+        }
+      }
+
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+    }
+
+    return {
+      resize,
+      burstAt,
+      start() {
+        if (running) return;
+        resize();
+        running = true;
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      },
+      stop() {
+        running = false;
+        auto = false;
+        cancelAnimationFrame(raf);
+        rockets.length = 0;
+        sparks.length = 0;
+        ctx.clearRect(0, 0, w, h);
+      },
+      setAuto(v) {
+        auto = !!v;
+        nextLaunch = 0.2;
+      }
+    };
+  }
+
+  function setupCatEasterEgg() {
+    const overlay = document.getElementById("cat-overlay");
+    const catCanvas = document.getElementById("cat-canvas");
+    const fwCanvas = document.getElementById("fw-canvas");
+    const textEl = document.getElementById("egg-text");
+    const giftBtn = document.getElementById("egg-gift");
+    const giftBodyCv = document.getElementById("egg-gift-body");
+    const giftLidCv = document.getElementById("egg-gift-lid");
+    const data = window.CAT_ASCII;
+
+    if (!overlay || !catCanvas || !fwCanvas || !textEl || !giftBtn || !giftBodyCv || !giftLidCv || !data) {
+      return { show() {}, hide() {}, isOpen: () => false };
+    }
+
+    // ---- Pre-render the ASCII cat once ----
+    const CELL_W = 4;
+    const CELL_H = 8;
+    const FONT_PX = 7;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const { cols, rows, chars, colors } = data;
+
+    const off = document.createElement("canvas");
+    off.width = cols * CELL_W * dpr;
+    off.height = rows * CELL_H * dpr;
+    const octx = off.getContext("2d");
+    octx.scale(dpr, dpr);
+    octx.font = `${FONT_PX}px "Courier New", Menlo, Consolas, monospace`;
+    octx.textBaseline = "middle";
+    octx.textAlign = "center";
+
+    for (let r = 0; r < rows; r++) {
+      const line = chars[r];
+      for (let c = 0; c < cols; c++) {
+        const ch = line[c];
+        if (ch === " ") continue;
+        const k = (r * cols + c) * 3;
+        octx.fillStyle =
+          "#" + colors[k] + colors[k] + colors[k + 1] + colors[k + 1] + colors[k + 2] + colors[k + 2];
+        octx.fillText(ch, c * CELL_W + CELL_W / 2, r * CELL_H + CELL_H / 2);
+      }
+    }
+
+    catCanvas.width = off.width;
+    catCanvas.height = off.height;
+    const catCtx = catCanvas.getContext("2d");
+
+    function fitCat() {
+      const natW = cols * CELL_W;
+      const natH = rows * CELL_H;
+      const s = Math.min((window.innerWidth * 0.8) / natW, (window.innerHeight * 0.82) / natH, 1.35);
+      catCanvas.style.width = natW * s + "px";
+      catCanvas.style.height = natH * s + "px";
+    }
+
+    // ---- Gift layers ----
+    const giftLayers = buildAsciiGiftLayers();
+    [
+      [giftBodyCv, giftLayers.body],
+      [giftLidCv, giftLayers.lid]
+    ].forEach(([el, src]) => {
+      el.width = src.width;
+      el.height = src.height;
+      el.getContext("2d").drawImage(src, 0, 0);
+    });
+
+    // ---- Fireworks ----
+    let stage = "idle";
+    let lastChime = 0;
+    const fw = createAsciiFireworks(
+      fwCanvas,
+      () => (stage === "cat" ? catCanvas.getBoundingClientRect() : null),
+      () => {
+        const now = performance.now();
+        if (now - lastChime > 450 && Math.random() < 0.6) {
+          lastChime = now;
+          if (window.ChristmasAudio) window.ChristmasAudio.playCrystalChime();
+        }
+      }
+    );
+
+    let open = false;
+    let token = 0;
+    let rafId = 0;
+    let resetTimer = 0;
+    let giftResolve = null;
+
+    function setStage(s) {
+      stage = s;
+      overlay.dataset.stage = s;
+    }
+
+    // Top-to-bottom reveal of the cat, like the tree being lit.
+    function playReveal() {
+      cancelAnimationFrame(rafId);
+      const duration = 2400;
+      const start = performance.now();
+      const band = off.height * 0.08;
+
+      function frame(now) {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const edge = eased * (off.height + band);
+
+        catCtx.clearRect(0, 0, catCanvas.width, catCanvas.height);
+        const solidH = Math.max(0, Math.min(off.height, edge - band));
+        if (solidH > 0) {
+          catCtx.globalAlpha = 1;
+          catCtx.drawImage(off, 0, 0, off.width, solidH, 0, 0, off.width, solidH);
+        }
+        const fadeH = Math.min(band, off.height - solidH, Math.max(0, edge - solidH));
+        if (fadeH > 0) {
+          catCtx.globalAlpha = 0.55;
+          catCtx.drawImage(off, 0, solidH, off.width, fadeH, 0, solidH, off.width, fadeH);
+          catCtx.globalAlpha = 1;
+        }
+        if (t < 1 && open) rafId = requestAnimationFrame(frame);
+      }
+      rafId = requestAnimationFrame(frame);
+    }
+
+    function resetVisuals() {
+      textEl.classList.remove("visible");
+      textEl.textContent = "";
+      giftBtn.classList.remove("visible", "opening", "gone");
+      catCanvas.classList.remove("show");
+      catCtx.clearRect(0, 0, catCanvas.width, catCanvas.height);
+      fw.stop();
+      giftResolve = null;
+      setStage("idle");
+    }
+
+    async function run(tok) {
+      const alive = () => open && tok === token;
+
+      setStage("dark");
+      await eggSleep(1900);
+      if (!alive()) return;
+
+      setStage("text");
+      for (const m of EGG_MESSAGES) {
+        textEl.textContent = m.text;
+        void textEl.offsetWidth;
+        textEl.classList.add("visible");
+        await eggSleep(EGG_FADE_MS + m.hold);
+        if (!alive()) return;
+        textEl.classList.remove("visible");
+        await eggSleep(EGG_FADE_MS + 300);
+        if (!alive()) return;
+      }
+
+      setStage("gift");
+      giftBtn.classList.add("visible");
+      await new Promise((resolve) => {
+        giftResolve = resolve;
+      });
+      if (!alive()) return;
+
+      // Open the gift
+      setStage("opening");
+      giftBtn.classList.add("opening");
+      if (window.ChristmasAudio) window.ChristmasAudio.playStarBurstChime();
+      fw.start();
+      const gr = giftBtn.getBoundingClientRect();
+      fw.burstAt(gr.left + gr.width / 2, gr.top + gr.height * 0.46, {
+        palette: ["#ffd36b", "#fff0b0"],
+        count: 90,
+        type: "sphere",
+        silent: true
+      });
+      await eggSleep(1150);
+      if (!alive()) return;
+      giftBtn.classList.add("gone");
+      await eggSleep(1000);
+      if (!alive()) return;
+
+      // Cat + fireworks
+      setStage("cat");
+      fitCat();
+      catCanvas.classList.add("show");
+      playReveal();
+      fw.setAuto(true);
+    }
+
+    function show() {
+      if (open) return;
+      clearTimeout(resetTimer);
+      resetVisuals();
+      open = true;
+      token++;
+      overlay.classList.remove("hidden");
+      overlay.setAttribute("aria-hidden", "false");
+      run(token);
+    }
+
+    function hide() {
+      if (!open) return;
+      open = false;
+      token++;
+      cancelAnimationFrame(rafId);
+      overlay.classList.add("hidden");
+      overlay.setAttribute("aria-hidden", "true");
+      resetTimer = setTimeout(() => {
+        if (!open) resetVisuals();
+      }, 600);
+    }
+
+    giftBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (stage !== "gift" || !giftResolve) return;
+      const resolve = giftResolve;
+      giftResolve = null;
+      resolve();
+    });
+
+    overlay.addEventListener("click", () => {
+      if (stage === "cat") hide();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") hide();
+    });
+    window.addEventListener("resize", () => {
+      if (!open) return;
+      fw.resize();
+      if (stage === "cat") fitCat();
+    });
+
+    return { show, hide, isOpen: () => open };
   }
 
   // =========================================================================

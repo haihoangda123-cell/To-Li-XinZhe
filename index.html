@@ -44,6 +44,19 @@
     </div>
   </aside>
 
+  <!-- Hidden easter egg (click the top star 8 times): dark scene, messages, ASCII gift, ASCII cat + fireworks -->
+  <div class="cat-overlay hidden" id="cat-overlay" data-stage="idle" aria-hidden="true">
+    <canvas id="fw-canvas"></canvas>
+    <p class="egg-text" id="egg-text"></p>
+    <button class="egg-gift" id="egg-gift" type="button" aria-label="轻轻碰一下礼物盒吧">
+      <canvas class="egg-gift-part" id="egg-gift-body"></canvas>
+      <span class="egg-gift-glow"></span>
+      <canvas class="egg-gift-part egg-gift-lid" id="egg-gift-lid"></canvas>
+    </button>
+    <p class="egg-hint" id="egg-hint">轻轻碰一下礼物盒吧</p>
+    <canvas id="cat-canvas" aria-label="ASCII cat"></canvas>
+  </div>
+
   <!-- Bottom Controls: ONLY "Thắp sáng lại" and Red Gift Box with Gold Ribbon -->
   <nav class="control-dock" aria-label="Try to move with your mouse">
     <button class="dock-btn primary" id="btn-replay" title="再点亮一次吧">
@@ -112,6 +125,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 
+  <script defer src="cat-ascii.js"></script>
   <script defer src="audio.js"></script>
   <script defer src="app.js"></script>
 </body>
