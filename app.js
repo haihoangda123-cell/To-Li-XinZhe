@@ -9,9 +9,9 @@
   const TREE_BASE_RADIUS = 5.4;
   const REVEAL_DURATION = 11.5; // seconds for serene bottom-to-top lighting sweep
 
-  const SNOWMAN_PROMPT_INITIAL = "nhấn vào mình đi";
+  const SNOWMAN_PROMPT_INITIAL = "点我吧";
   const SNOWMAN_PROMPT_AFTER_CLICK =
-    "nếu ngôi sao kia tỏa sáng đủ 8 lần thì chắc là có bất ngờ đó";
+    "如果那颗星星闪耀满8次，大概就会有惊喜了吧";
 
   const THEMES = [
     {
